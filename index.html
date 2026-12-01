@@ -303,9 +303,13 @@
               </div>
 
               <div class="form-footer">
-                <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+                <div class="captcha-wrap">
+                  <div class="h-captcha" data-captcha="true" data-theme="dark"></div>
+                </div>
                 <button type="submit" class="btn btn--primary" id="submit-btn">Send Message</button>
               </div>
+
+              <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
             </form>
           </div>
         </div>
@@ -641,11 +645,15 @@
       });
 
       /* ------------------------------------------------------------------
-         5. Built-In Contact Form (Web3Forms)
+         5. Built-In Contact Form (Web3Forms + Spam Protection)
          ------------------------------------------------------------------ */
       const contactForm = document.getElementById('contact-form');
       const formStatus = document.getElementById('form-status');
       const submitBtn = document.getElementById('submit-btn');
+      const formLoadedAt = Date.now();
+      const MIN_FILL_MS = 2000;
+      const SUBMIT_COOLDOWN_MS = 30000;
+      let nextAllowedSubmitAt = 0;
 
       function setStatus(message, type) {
         if (!formStatus) return;
@@ -653,11 +661,23 @@
         formStatus.className = 'form-status' + (type ? ' is-' + type : '');
       }
 
+      function resetCaptcha() {
+        if (window.hcaptcha && typeof window.hcaptcha.reset === 'function') {
+          try {
+            window.hcaptcha.reset();
+          } catch (err) {
+            // Ignore if widget is not yet initialized
+          }
+        }
+      }
+
       if (contactForm) {
         contactForm.addEventListener('submit', async (event) => {
           event.preventDefault();
 
           const formData = new FormData(contactForm);
+
+          // 1. Honeypot trap: silently drop automated bot submissions
           if (formData.get('botcheck')) {
             return;
           }
@@ -677,6 +697,31 @@
             return;
           }
 
+          // 2. Minimum interaction-time guard against instant bot posts
+          if (Date.now() - formLoadedAt < MIN_FILL_MS) {
+            setStatus('Please wait a moment before sending your message.', 'error');
+            return;
+          }
+
+          // 3. Per-session submission cooldown
+          if (Date.now() < nextAllowedSubmitAt) {
+            setStatus('Message recently sent. Please wait a moment before sending another.', 'error');
+            return;
+          }
+
+          // 4. Web3Forms hCaptcha verification
+          const hCaptchaField = contactForm.querySelector('textarea[name="h-captcha-response"]');
+          const hCaptchaToken = hCaptchaField ? hCaptchaField.value.trim() : '';
+          if (!hCaptchaToken) {
+            setStatus(
+              hCaptchaField
+                ? 'Please complete the captcha verification before sending.'
+                : 'Captcha verification is still loading or blocked. Please allow hCaptcha or copy my email on the left.',
+              'error'
+            );
+            return;
+          }
+
           submitBtn.disabled = true;
           setStatus('Sending message...', 'info');
 
@@ -689,7 +734,8 @@
               email: email,
               topic: topic,
               message: message,
-              botcheck: ''
+              botcheck: false,
+              'h-captcha-response': hCaptchaToken
             };
 
             const response = await fetch('https://api.web3forms.com/submit', {
@@ -706,7 +752,10 @@
             if (response.ok && result.success) {
               setStatus('Message sent. Thank you for reaching out.', 'success');
               contactForm.reset();
+              resetCaptcha();
+              nextAllowedSubmitAt = Date.now() + SUBMIT_COOLDOWN_MS;
             } else {
+              resetCaptcha();
               setStatus(
                 result.message || 'Unable to send right now. Please try emailing directly.',
                 'error'
@@ -736,5 +785,6 @@
       }
     })();
   </script>
+  <script src="https://web3forms.com/client/script.js" async defer></script>
 </body>
 </html>

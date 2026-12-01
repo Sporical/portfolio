@@ -1057,14 +1057,28 @@ body {
   margin-top: 2px;
 }
 
+.captcha-wrap {
+  min-height: 78px;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.captcha-wrap .h-captcha {
+  line-height: 0;
+}
+
 .form-status {
-  flex: 1 1 200px;
-  min-height: 22px;
+  min-height: 0;
   font-size: 0.88rem;
   line-height: 1.4;
   color: var(--text-muted);
   border-radius: 10px;
   transition: color 0.2s ease, background 0.2s ease, padding 0.2s ease;
+}
+
+.form-status:empty {
+  display: none;
 }
 
 .form-status.is-info {
@@ -1396,7 +1410,7 @@ body {
   .about-grid,
   .contact-grid,
   .form-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
 
@@ -1418,6 +1432,7 @@ body {
 
   .contact-form-card {
     padding: 18px 16px;
+    min-width: 0;
   }
 
   .form-footer {
@@ -1425,8 +1440,31 @@ body {
     align-items: stretch;
   }
 
+  .captcha-wrap {
+    position: relative;
+    min-height: 78px;
+    width: 100%;
+    overflow: hidden;
+  }
+
   .form-footer .btn {
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .captcha-wrap {
+    min-height: 64px;
+    height: 64px;
+    align-items: flex-start;
+  }
+
+  .captcha-wrap .h-captcha {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: scale(0.81);
+    transform-origin: left top;
   }
 }
 
